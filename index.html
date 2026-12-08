@@ -9,7 +9,11 @@
 <body>
   <header class="cab no-print">
     <h1>Mi Mini Manual BPM</h1>
-    <button type="button" class="btn btn-sec btn-chico" data-act="limpiar">Limpiar y empezar de nuevo</button>
+    <div class="cab-der">
+      <button type="button" class="link" data-act="modal" data-doc="priv">Privacidad</button>
+      <button type="button" class="link" data-act="modal" data-doc="term">Términos</button>
+      <button type="button" class="btn btn-sec btn-chico" data-act="limpiar">Limpiar y empezar de nuevo</button>
+    </div>
   </header>
 
   <nav id="pasos" class="pasos no-print" aria-label="Pasos del formulario"></nav>
@@ -29,6 +33,17 @@
       <article id="manual" class="manual"></article>
     </section>
   </main>
+
+  <footer class="pie no-print">
+    <p>Responsable: Viviana Noemi Maldonado - Contacto: <a href="mailto:maldonadoviviananoemi@gmail.com">maldonadoviviananoemi@gmail.com</a> - Ley 25.326 de Protección de Datos Personales - Argentina</p>
+    <button type="button" class="btn btn-sec btn-chico" data-act="eliminar">Eliminar mis datos</button>
+  </footer>
+
+  <dialog id="modal" class="modal no-print" aria-labelledby="modalTitulo">
+    <h2 id="modalTitulo"></h2>
+    <div id="modalCuerpo" class="modal-cuerpo" tabindex="0"></div>
+    <div class="modal-pie"><button type="button" class="btn" data-act="cerrar">Cerrar</button></div>
+  </dialog>
 
   <button type="button" class="btn salir-prev no-print" data-act="preview" hidden>Salir de vista previa</button>
   <div id="aviso" class="aviso no-print" role="status" aria-live="polite"></div>

@@ -17,6 +17,32 @@ const MSG_PREMIUM = 'Hola, quiero desbloquear el Manual BPM Premium para mi empr
 const WA = 'https://wa.me/5493804158990';
 const waUrl = txt => WA + '?text=' + encodeURIComponent(txt);
 
+const TXT_CONSENT = 'Acepto la Política de Privacidad y los Términos de Uso, y presto consentimiento para que mis datos sean utilizados únicamente para generar mi Mini Manual BPM y para contactarme por WhatsApp / email sobre la versión Premium. Puedo pedir la eliminación de mis datos en cualquier momento.';
+const MSG_CONSENT = 'Debés aceptar la Política de Privacidad para continuar.';
+const MSG_BAJA = 'Tus datos fueron eliminados de este navegador.';
+
+const PRIV = [
+  ['Responsable del tratamiento:', 'Viviana Noemi Maldonado, CUIT 7222203282, domicilio La Rioja, Argentina, email de contacto: maldonadoviviananoemi@gmail.com.'],
+  ['¿Qué datos recopilamos?', 'Nombre y apellido, WhatsApp, email, nombre del emprendimiento, rubro, localidad, CUIT/CUIL, domicilio del establecimiento, productos que elabora, datos de instalaciones, personal, proveedores y proceso productivo, que el usuario carga voluntariamente en el formulario.'],
+  ['¿Para qué los usamos?', 'Únicamente para: 1) Generar el Mini Manual BPM solicitado por el usuario, 2) Contactar al usuario para enviarle su manual, resolver dudas y ofrecerle la versión Premium, 3) Mejorar la herramienta. No vendemos ni cedemos datos a terceros con fines comerciales.'],
+  ['¿Dónde se guardan?', 'En la versión gratuita, los datos se guardan en el propio navegador del usuario (localStorage) y no se transmiten a un servidor propio, salvo que el usuario nos contacte por WhatsApp o email. En la versión Premium, los datos se guardan en la base de datos de la plataforma Base44, con acceso restringido.'],
+  ['¿Cuánto tiempo los guardamos?', 'Hasta que el usuario solicite su eliminación, o hasta 12 meses desde la última actividad.'],
+  ['Derechos del usuario (Ley 25.326):', 'El titular de los datos tiene derecho a acceder, rectificar, actualizar y suprimir sus datos personales, y a revocar el consentimiento prestado. Para ejercerlos, debe escribir a maldonadoviviananoemi@gmail.com indicando “Solicitud de datos personales” y se responderá dentro de los 10 días hábiles. La Agencia de Acceso a la Información Pública es el órgano de control.'],
+  ['Seguridad:', 'Se adoptan medidas razonables para evitar pérdida o acceso no autorizado. El usuario es responsable de no compartir su dispositivo si no desea que terceros vean los datos cargados.'],
+  ['Menores:', 'Esta herramienta está destinada a mayores de 18 años que sean titulares de emprendimientos.'],
+  ['Última actualización:', 'Diciembre 2026.']
+];
+const TERMINOS = [
+  '1. Esta herramienta genera un documento orientativo y un borrador de trabajo en base a los requisitos generales de Buenas Prácticas de Manufactura del Capítulo II del Código Alimentario Argentino. No reemplaza el asesoramiento de un profesional, ni la habilitación, ni la aprobación de la autoridad sanitaria local (Bromatología / Municipio).',
+  '2. La versión gratuita es una DEMO con marca de agua y no es válida para presentar en una inspección o trámite de habilitación.',
+  '3. La veracidad de los datos cargados es exclusiva responsabilidad del usuario. El emprendimiento debe verificar que lo declarado coincida con la realidad de su establecimiento.',
+  '4. Cada rubro, jurisdicción y producto puede tener requisitos adicionales (RNE, RNPA, análisis de agua, habilitación municipal, Director Técnico). El usuario debe consultarlos con su autoridad local.',
+  '5. El titular de la herramienta no se responsabiliza por rechazos, sanciones, clausuras o pérdidas derivadas del uso del documento sin revisión profesional.',
+  '6. El usuario se compromete a no cargar datos falsos, ni datos de terceros sin su consentimiento, ni información sensible (salud, datos bancarios, claves).',
+  '7. El servicio puede modificarse, suspenderse o darse de baja sin previo aviso.',
+  '8. Al usar la herramienta, el usuario acepta estos términos.'
+];
+
 const T = (id, l, o = {}) => ({ id, l, t: 'text', ...o });
 const A = (id, l, o = {}) => ({ id, l, t: 'area', ...o });
 const S = (id, l, opts, o = {}) => ({ id, l, t: 'sel', opts, ...o });
@@ -125,14 +151,17 @@ const CHECK = [
 /* ================= Estado ================= */
 let datos = {};
 let paso = 0;
+let consent = false;
 
 function guardar() {
-  try { localStorage.setItem(KEY, JSON.stringify({ datos, paso })); } catch (e) { /* sin almacenamiento */ }
+  if (!consent) return; // sin consentimiento no se guarda nada
+  try { localStorage.setItem(KEY, JSON.stringify({ datos, paso, consent: true })); } catch (e) { /* sin almacenamiento */ }
 }
 function cargar() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (s) { datos = s.datos || {}; paso = Math.min(+s.paso || 0, 6); }
+    if (s && s.consent) { consent = true; datos = s.datos || {}; paso = Math.min(+s.paso || 0, 6); }
+    else if (s) localStorage.removeItem(KEY); // datos guardados sin consentimiento
   } catch (e) { datos = {}; }
 }
 
@@ -152,9 +181,9 @@ function dato(id, l) {
   return x ? esc(x).replace(/\n/g, '<br>') : '<span class="completar">[COMPLETAR: ' + esc(l) + ']</span>';
 }
 function fila(id) { return '<p><strong>' + esc(MAP[id].l) + ':</strong> ' + dato(id, MAP[id].l) + '</p>'; }
-function aviso(msg) {
+function aviso(msg, ms = 2500) {
   const a = $('#aviso'); a.textContent = msg; a.classList.add('on');
-  setTimeout(() => a.classList.remove('on'), 2500);
+  setTimeout(() => a.classList.remove('on'), ms);
 }
 
 /* ================= Formulario ================= */
@@ -201,20 +230,22 @@ function mostrar() {
     } else {
       h += '<h2>' + esc(p.n.replace(/^\d\.\s*/, 'Paso ' + paso + ' – ')) + '</h2>';
     }
-    h += p.f.map(campo).join('') + (paso === 0 ? '<p class="demo-aviso"><strong>' + TXT_DEMO + '</strong></p>' : '');
+    h += p.f.map(campo).join('') + (paso === 0 ? '<p class="demo-aviso"><strong>' + TXT_DEMO + '</strong></p>' + consentHtml() : '');
     h += '<div class="nav-btns">' +
       (paso > 0 ? '<button type="button" class="btn btn-sec" data-act="ant">← Anterior</button>' : '<span></span>') +
-      (paso === 0 ? '<button type="button" class="btn" data-act="sig">Empezar mi manual</button>'
+      (paso === 0 ? '<button type="button" class="btn" id="btnEmpezar" data-act="sig"' + (consent ? '' : ' disabled') + '>Empezar mi manual</button>'
         : paso === 6 ? '<button type="button" class="btn" data-act="generar">Generar mi manual</button>'
         : '<button type="button" class="btn" data-act="sig">Siguiente →</button>') + '</div>';
     form.innerHTML = h;
     revisarProductos();
+    actualizarConsent();
   }
   guardar();
   window.scrollTo(0, 0);
 }
 
 function ir(n) {
+  if (!consent && n > 0) { aviso(MSG_CONSENT); return; }
   paso = n;
   if (n > 6 && !generarManual()) return;
   mostrar();
@@ -277,7 +308,7 @@ function generarManual() {
   const venta = '<div class="venta no-print"><p><strong>' + TXT_VENTA + '</strong></p>' +
     '<a class="btn" href="' + waUrl(MSG_PREMIUM) + '" target="_blank" rel="noopener">Quiero la Premium</a></div>';
 
-  $('#manual').innerHTML = '<div id="docTexto">' + texto + '</div>' + check + venta + '<p class="leyenda">' + LEYENDA + '</p>';
+  $('#manual').innerHTML = '<div id="docTexto">' + texto + '</div>' + check + venta + legalManual() + '<p class="leyenda">' + LEYENDA + '</p>';
   calcularChecklist();
   return true;
 }
@@ -298,6 +329,7 @@ function textoManual() {
   t += '\n\nCHECKLIST DE AUTOEVALUACIÓN\n' + CHECK.map((c, i) =>
     (i + 1) + '. ' + c + ': ' + (datos['ck' + i] === 'si' ? 'Sí' : datos['ck' + i] === 'no' ? 'No' : '[COMPLETAR]')).join('\n');
   t += '\nPuntaje: ' + calcularChecklist() + ' de ' + CHECK.length;
+  t += '\n\nTÉRMINOS DE USO Y DESCARGO\n' + TERMINOS.join('\n');
   return MARCA + '\n\n' + t + '\n\n' + LEYENDA;
 }
 
@@ -350,6 +382,43 @@ function wsp() {
   window.open(waUrl(txt), '_blank', 'noopener');
 }
 
+/* ================= Legal y consentimiento ================= */
+function consentHtml() {
+  return '<div class="consent"><label class="chk"><input type="checkbox" id="chkConsent"' + (consent ? ' checked' : '') + '> ' +
+    esc(TXT_CONSENT) + '</label><p id="avConsent" class="alerta" role="alert"' + (consent ? ' hidden' : '') + '>' + MSG_CONSENT + '</p></div>';
+}
+function actualizarConsent() {
+  const b = $('#btnEmpezar'), m = $('#avConsent');
+  if (b) b.disabled = !consent;
+  if (m) m.hidden = consent;
+}
+function legalManual() {
+  return '<h3 class="legal-t">Términos de Uso y Descargo</h3><div class="legal">' +
+    TERMINOS.map(x => '<p>' + esc(x) + '</p>').join('') + '</div>';
+}
+function abrirModal(d) {
+  const m = $('#modal');
+  $('#modalTitulo').textContent = d === 'priv' ? 'Política de Privacidad - Mi Mini Manual BPM' : 'Términos de Uso y Descargo de Responsabilidad';
+  $('#modalCuerpo').innerHTML = d === 'priv'
+    ? PRIV.map(([t, x]) => '<p><strong>' + esc(t) + '</strong> ' + esc(x) + '</p>').join('')
+    : TERMINOS.map(x => '<p>' + esc(x) + '</p>').join('');
+  if (m.showModal) m.showModal(); else m.setAttribute('open', '');
+  $('#modalCuerpo').scrollTop = 0;
+}
+function cerrarModal() {
+  const m = $('#modal');
+  if (m.close) m.close(); else m.removeAttribute('open');
+}
+function eliminarDatos() {
+  if (!confirm('¿Querés eliminar todos tus datos de este navegador? Se borrará todo lo cargado y vas a tener que volver a dar tu consentimiento.')) return;
+  try { localStorage.clear(); } catch (e) { /* nada */ }
+  datos = {}; paso = 0; consent = false;
+  document.body.classList.remove('preview');
+  $('.salir-prev').hidden = true;
+  mostrar();
+  aviso(MSG_BAJA, 6000);
+}
+
 /* ================= Eventos ================= */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-p],[data-act]');
@@ -365,10 +434,20 @@ document.addEventListener('click', e => {
   else if (a === 'copiar') copiar();
   else if (a === 'limpiar') limpiar();
   else if (a === 'wsp') wsp();
+  else if (a === 'modal') abrirModal(b.dataset.doc);
+  else if (a === 'cerrar') cerrarModal();
+  else if (a === 'eliminar') eliminarDatos();
 });
 
 function alCambiar(e) {
   const t = e.target, id = t.dataset && t.dataset.id;
+  if (t.id === 'chkConsent') {
+    consent = t.checked;
+    if (consent) guardar();
+    else { try { localStorage.removeItem(KEY); } catch (err) { /* nada */ } }
+    actualizarConsent();
+    return;
+  }
   if (!id) return;
   if (t.type === 'checkbox') {
     datos[id] = [...document.querySelectorAll('input[data-id="' + id + '"]:checked')].map(x => x.value);
@@ -381,6 +460,8 @@ function alCambiar(e) {
 }
 document.addEventListener('input', alCambiar);
 document.addEventListener('change', alCambiar);
+
+$('#modal').addEventListener('click', e => { if (e.target === e.currentTarget) cerrarModal(); });
 
 cargar();
 mostrar();
