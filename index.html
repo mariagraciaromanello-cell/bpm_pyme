@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi Mini Manual BPM</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="cab no-print">
+    <h1>Mi Mini Manual BPM</h1>
+    <button type="button" class="btn btn-sec btn-chico" data-act="limpiar">Limpiar y empezar de nuevo</button>
+  </header>
+
+  <nav id="pasos" class="pasos no-print" aria-label="Pasos del formulario"></nav>
+
+  <main>
+    <section id="formulario" class="tarjeta no-print" aria-live="polite"></section>
+
+    <section id="resultado" hidden>
+      <div class="barra no-print">
+        <button type="button" class="btn btn-sec" data-act="editar">← Editar datos</button>
+        <button type="button" class="btn btn-sec" data-act="preview">Vista previa del manual</button>
+        <button type="button" class="btn" data-act="imprimir">Imprimir / Guardar como PDF</button>
+        <button type="button" class="btn btn-sec" data-act="copiar">Copiar texto del manual</button>
+      </div>
+      <article id="manual" class="manual"></article>
+    </section>
+  </main>
+
+  <button type="button" class="btn salir-prev no-print" data-act="preview" hidden>Salir de vista previa</button>
+  <div id="aviso" class="aviso no-print" role="status" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
