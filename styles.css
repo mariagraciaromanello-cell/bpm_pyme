@@ -79,7 +79,7 @@ body.preview .manual{box-shadow:none}
   body{background:#fff;font-size:11pt;color:#000}
   .no-print,.cab,.pasos,.barra,.salir-prev,.aviso,#formulario{display:none!important}
   main{max-width:none;padding:0}
-  #resultado{display:block!important}
+  #resultado:not([hidden]){display:block!important}
   .manual{box-shadow:none;padding:0}
   .portada{page-break-after:always}
   .manual h3{page-break-after:avoid}
@@ -88,4 +88,16 @@ body.preview .manual{box-shadow:none}
   td input{border:none;padding:0}
   .tabla-wrap{overflow:visible}
   table{min-width:0}
+}
+
+/* Versión gratuita */
+.lbl{display:block;font-weight:600;margin-bottom:4px;color:var(--verde)}
+.ro{margin:0;padding:10px;background:var(--crema);border:1.5px dashed #8a978f;border-radius:8px}
+.alerta{background:#fde8e8;color:var(--rojo);border:1px solid var(--rojo);border-radius:8px;padding:8px 10px;margin:6px 0 0;font-weight:600}
+.demo-aviso{background:var(--amarillo);border-left:5px solid #c79a00;padding:10px 12px;border-radius:6px;margin-top:18px}
+.venta{background:var(--crema);border:2px solid var(--verde);border-radius:var(--radio);padding:16px;margin-top:26px;text-align:center}
+.venta .btn{display:inline-block;text-decoration:none;margin-top:6px}
+.marca-agua{position:fixed;top:50%;left:50%;width:90vw;max-width:900px;transform:translate(-50%,-50%) rotate(-35deg);text-align:center;font-size:clamp(1.6rem,6vw,3.2rem);font-weight:800;line-height:1.2;color:rgba(110,110,110,.22);pointer-events:none;user-select:none;z-index:4}
+@media print{
+  .marca-agua{position:fixed;width:100%;max-width:none;font-size:34pt;color:#b8b8b8;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

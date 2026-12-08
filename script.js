@@ -8,6 +8,15 @@ const RUBROS = ['Dulces y mermeladas', 'Panificados y pastelería', 'Conservas v
   'Chacinados y embutidos', 'Bebidas', 'Salsas y aderezos', 'Pastas y congelados', 'Otro'];
 const LEYENDA = 'Documento orientativo elaborado en base a los requisitos generales de BPM del Capítulo II del Código Alimentario Argentino. Debe ser revisado y adaptado por el responsable técnico y por la autoridad sanitaria local según rubro y jurisdicción.';
 
+const LIMITE_PROD = 1;
+const MSG_PROD = 'En la versión gratuita podés cargar 1 producto. Desbloqueá la Premium para hasta 10 productos.';
+const MARCA = 'VERSIÓN DEMO - NO VÁLIDA PARA PRESENTAR';
+const TXT_DEMO = 'Esta es la versión demo gratuita. Te genera un borrador para que veas cómo queda, pero no es válida para presentar en Bromatología.';
+const TXT_VENTA = '¿Querés el Manual Completo sin marca de agua, con temperaturas, alérgenos, contaminación cruzada y retiro de producto? Desbloqueá la Versión Premium PyME';
+const MSG_PREMIUM = 'Hola, quiero desbloquear el Manual BPM Premium para mi emprendimiento';
+const WA = 'https://wa.me/5493804158990';
+const waUrl = txt => WA + '?text=' + encodeURIComponent(txt);
+
 const T = (id, l, o = {}) => ({ id, l, t: 'text', ...o });
 const A = (id, l, o = {}) => ({ id, l, t: 'area', ...o });
 const S = (id, l, opts, o = {}) => ({ id, l, t: 'sel', opts, ...o });
@@ -41,8 +50,8 @@ const PASOS = [
     T('titular', 'Titular / Responsable'),
     T('cuit', 'CUIT/CUIL'),
     T('domicilio', 'Domicilio del establecimiento'),
-    S('rubro', 'Rubro', RUBROS),
-    A('productos', 'Productos que elabora (uno por línea)', { ph: 'Dulce de leche\nMermelada de durazno' }),
+    { id: 'rubro', l: 'Rubro', t: 'ro' },
+    A('productos', 'Productos que elabora', { rows: 2, ph: 'Ej.: Mermelada de durazno (versión gratuita: 1 producto)' }),
     T('destino', 'Destinatario del producto', { ph: 'Ej.: consumidor final, ferias, comercios' }),
     T('restec', 'Responsable técnico (si tiene)')
   ]},
@@ -57,7 +66,8 @@ const PASOS = [
     T('desag', 'Desagües (tipo y estado, con rejillas/sifón)'),
     T('vest', 'Vestuarios / baño (ubicación y estado)'),
     A('equipos', 'Equipamiento principal (uno por línea)'),
-    S('mant', 'Mantenimiento de equipos (frecuencia)', ['Mensual', 'Trimestral', 'Semestral', 'Anual', 'Cuando se rompe'])
+    S('mant', 'Mantenimiento de equipos (frecuencia)', ['Mensual', 'Trimestral', 'Semestral', 'Anual', 'Según plan de mantenimiento']),
+    T('mantFecha', 'Fecha del último mantenimiento', { it: 'date' })
   ]},
   { n: '3. Personal', f: [
     T('manip', 'Cantidad de manipuladores', { it: 'text' }),
@@ -137,7 +147,8 @@ function v(id) {
   return (x == null ? '' : String(x)).trim();
 }
 function dato(id, l) {
-  const x = v(id);
+  let x = v(id);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(x)) x = x.split('-').reverse().join('/');
   return x ? esc(x).replace(/\n/g, '<br>') : '<span class="completar">[COMPLETAR: ' + esc(l) + ']</span>';
 }
 function fila(id) { return '<p><strong>' + esc(MAP[id].l) + ':</strong> ' + dato(id, MAP[id].l) + '</p>'; }
@@ -149,6 +160,10 @@ function aviso(msg) {
 /* ================= Formulario ================= */
 function campo(f) {
   const val = datos[f.id], id = 'f_' + f.id;
+  if (f.t === 'ro') {
+    return '<div class="campo"><span class="lbl">' + esc(f.l) + '</span><p class="ro">' +
+      (v(f.id) ? esc(v(f.id)) : 'Se completa en el Paso 0 (Inicio).') + '</p></div>';
+  }
   if (f.t === 'chk') {
     return '<div class="campo"><fieldset><legend>' + esc(f.l) + '</legend>' + f.opts.map(o =>
       '<label class="chk"><input type="checkbox" data-id="' + f.id + '" value="' + esc(o) + '"' +
@@ -163,6 +178,7 @@ function campo(f) {
   } else {
     h += '<input type="' + (f.it || 'text') + '" id="' + id + '" data-id="' + f.id + '" value="' + esc(val || '') + '" placeholder="' + esc(f.ph || '') + '" autocomplete="off">';
   }
+  if (f.id === 'productos') h += '<p id="avProd" class="alerta" role="alert" hidden>' + MSG_PROD + '</p>';
   return h + '</div>';
 }
 
@@ -185,13 +201,14 @@ function mostrar() {
     } else {
       h += '<h2>' + esc(p.n.replace(/^\d\.\s*/, 'Paso ' + paso + ' – ')) + '</h2>';
     }
-    h += p.f.map(campo).join('');
+    h += p.f.map(campo).join('') + (paso === 0 ? '<p class="demo-aviso"><strong>' + TXT_DEMO + '</strong></p>' : '');
     h += '<div class="nav-btns">' +
       (paso > 0 ? '<button type="button" class="btn btn-sec" data-act="ant">← Anterior</button>' : '<span></span>') +
       (paso === 0 ? '<button type="button" class="btn" data-act="sig">Empezar mi manual</button>'
         : paso === 6 ? '<button type="button" class="btn" data-act="generar">Generar mi manual</button>'
         : '<button type="button" class="btn" data-act="sig">Siguiente →</button>') + '</div>';
     form.innerHTML = h;
+    revisarProductos();
   }
   guardar();
   window.scrollTo(0, 0);
@@ -218,6 +235,11 @@ function generarManual() {
     mostrar();
     return false;
   }
+  if (lineasProd().length > LIMITE_PROD) {
+    alert(MSG_PROD);
+    paso = 1; mostrar();
+    return false;
+  }
   const empr = esc(v('empr'));
   const fecha = new Date().toLocaleDateString('es-AR');
   const poes = '<div class="tabla-wrap"><table><tr><th>Procedimiento</th><th>Frecuencia</th><th>Producto / método</th><th>Responsable</th></tr>' +
@@ -232,7 +254,7 @@ function generarManual() {
     '</strong> para elaborar alimentos seguros, tomando como referencia los requisitos generales del Capítulo II del Código Alimentario Argentino. ' +
     'Alcanza a todas las etapas: recepción de materias primas, elaboración, envasado, almacenamiento y transporte, y a todo el personal que participa.</p>' +
     sec('2. Datos del emprendimiento', ['razon', 'titular', 'cuit', 'domicilio', 'loc', 'rubro', 'productos', 'destino', 'restec']) +
-    sec('3. Instalaciones y equipos', ['local', 'emplaz', 'emplazObs', 'pisos', 'vent', 'agua', 'analisis', 'desag', 'vest', 'equipos', 'mant']) +
+    sec('3. Instalaciones y equipos', ['local', 'emplaz', 'emplazObs', 'pisos', 'vent', 'agua', 'analisis', 'desag', 'vest', 'equipos', 'mant', 'mantFecha']) +
     sec('4. Personal e higiene', ['manip', 'libreta', 'capac', 'capacFecha', 'uniforme', 'higiene', 'salud']) +
     '<h3>5. POES – Procedimientos Operativos Estandarizados de Saneamiento</h3>' + poes +
     sec('6. Materias primas, proveedores y trazabilidad', ['prov', 'recibir', 'almLugar', 'alm', 'traz']) +
@@ -252,12 +274,10 @@ function generarManual() {
       (datos['ck' + i] === x ? ' checked' : '') + '> ' + (x === 'si' ? 'Sí' : 'No') + '</label>').join('') + '</span></div>').join('') +
     '<div id="puntaje" class="puntaje" role="status"></div>';
 
-  const plan = '<h3>Plan de corrección simple</h3><div class="tabla-wrap"><table><tr><th>Problema</th><th>Acción</th><th>Responsable</th><th>Fecha</th></tr>' +
-    [0, 1, 2].map(i => '<tr>' + ['Problema', 'Acción', 'Responsable', 'Fecha'].map((c, j) =>
-      '<td><input type="text" aria-label="' + c + ' fila ' + (i + 1) + '" data-id="pc' + i + '_' + j + '" value="' + esc(datos['pc' + i + '_' + j] || '') + '"></td>').join('') + '</tr>').join('') +
-    '</table></div>';
+  const venta = '<div class="venta no-print"><p><strong>' + TXT_VENTA + '</strong></p>' +
+    '<a class="btn" href="' + waUrl(MSG_PREMIUM) + '" target="_blank" rel="noopener">Quiero la Premium</a></div>';
 
-  $('#manual').innerHTML = '<div id="docTexto">' + texto + '</div>' + check + plan + '<p class="leyenda">' + LEYENDA + '</p>';
+  $('#manual').innerHTML = '<div id="docTexto">' + texto + '</div>' + check + venta + '<p class="leyenda">' + LEYENDA + '</p>';
   calcularChecklist();
   return true;
 }
@@ -277,9 +297,8 @@ function textoManual() {
   let t = $('#docTexto').innerText.trim();
   t += '\n\nCHECKLIST DE AUTOEVALUACIÓN\n' + CHECK.map((c, i) =>
     (i + 1) + '. ' + c + ': ' + (datos['ck' + i] === 'si' ? 'Sí' : datos['ck' + i] === 'no' ? 'No' : '[COMPLETAR]')).join('\n');
-  t += '\nPuntaje: ' + calcularChecklist() + ' de ' + CHECK.length + '\n\nPLAN DE CORRECCIÓN (Problema / Acción / Responsable / Fecha)\n';
-  t += [0, 1, 2].map(i => [0, 1, 2, 3].map(j => v('pc' + i + '_' + j) || '-').join(' / ')).join('\n');
-  return t + '\n\n' + LEYENDA;
+  t += '\nPuntaje: ' + calcularChecklist() + ' de ' + CHECK.length;
+  return MARCA + '\n\n' + t + '\n\n' + LEYENDA;
 }
 
 /* ================= Acciones ================= */
@@ -317,6 +336,20 @@ function preview() {
   window.scrollTo(0, 0);
 }
 
+function lineasProd() {
+  return v('productos').split('\n').map(x => x.trim()).filter(Boolean);
+}
+function revisarProductos() {
+  const el = $('#avProd');
+  if (el) el.hidden = lineasProd().length <= LIMITE_PROD;
+}
+function wsp() {
+  const txt = 'Hola, soy ' + (v('nombre') || 'emprendedor/a') + ' de "' + (v('empr') || 'mi emprendimiento') +
+    '" (rubro: ' + (v('rubro') || 'sin definir') + (v('loc') ? ', ' + v('loc') : '') +
+    '). Quiero recibir mi Mini Manual BPM.';
+  window.open(waUrl(txt), '_blank', 'noopener');
+}
+
 /* ================= Eventos ================= */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-p],[data-act]');
@@ -331,6 +364,7 @@ document.addEventListener('click', e => {
   else if (a === 'imprimir') imprimir();
   else if (a === 'copiar') copiar();
   else if (a === 'limpiar') limpiar();
+  else if (a === 'wsp') wsp();
 });
 
 function alCambiar(e) {
@@ -342,6 +376,7 @@ function alCambiar(e) {
     if (t.checked) datos[id] = t.value;
   } else datos[id] = t.value;
   guardar();
+  if (id === 'productos') revisarProductos();
   if (id.indexOf('ck') === 0) calcularChecklist();
 }
 document.addEventListener('input', alCambiar);
